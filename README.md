@@ -12,6 +12,7 @@ O Cobrei é um sistema web de vendas fiado para pequenos comércios, como mercad
 | Contrato da API | [`docs/API.md`](docs/API.md) |
 | Diagramas | [`docs/c4/diagramas.md`](docs/c4/diagramas.md) |
 | Decisões (ADRs) | [`docs/decisoes`](docs/decisoes) |
+| Apresentação | [`Apresentacao-Cobrei.html`](Apresentacao-Cobrei.html): baixe e abra no navegador (setas navegam, F põe em tela cheia) |
 
 > No plano gratuito do Render o servidor hiberna depois de uns 15 minutos sem uso. O primeiro acesso depois disso leva cerca de 30 segundos.
 
@@ -393,7 +394,8 @@ A loja de demonstração em produção usa `admin@fiado.com` e a senha gerada em
 │   └── API.md            contrato da API
 ├── Dockerfile            imagem de produção (API e site juntos)
 ├── docker-compose.yml    ambiente local: db, api e web
-└── render.yaml           Blueprint do Render
+├── render.yaml           Blueprint do Render
+└── Apresentacao-Cobrei.html  slides da apresentação
 ```
 
 ## Documentação
