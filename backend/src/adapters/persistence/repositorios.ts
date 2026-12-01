@@ -34,7 +34,14 @@ export const clienteRepo = {
   buscar: (id: number) => prisma.cliente.findFirst({ where: { id, usuarioId: lojaAtual() } }),
   criar: (data: Omit<Prisma.ClienteCreateInput, 'usuario'>) =>
     prisma.cliente.create({ data: { ...data, usuario: { connect: { id: lojaAtual() } } } }),
-  atualizar: (id: number, data: Prisma.ClienteUpdateInput) => prisma.cliente.update({ where: { id }, data }),
+  atualizar: async (id: number, data: Prisma.ClienteUpdateInput) => {
+    const atualizado = await prisma.cliente.updateMany({
+      where: { id, usuarioId: lojaAtual() },
+      data: data as Prisma.ClienteUncheckedUpdateManyInput,
+    });
+    if (!atualizado.count) throw new Error('Cliente não encontrado na loja atual');
+    return prisma.cliente.findFirstOrThrow({ where: { id, usuarioId: lojaAtual() } });
+  },
 };
 
 export { prisma };
