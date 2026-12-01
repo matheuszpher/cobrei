@@ -5,6 +5,8 @@ import cors from 'cors';
 import { rotas, tratarErros } from './adapters/http/rotas';
 
 const app = express();
+// No Render há um proxy na frente: o IP real do visitante vem no cabeçalho X-Forwarded-For.
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 // Em produção o site é servido por esta mesma API, então não há acesso de outra origem.
 if (process.env.NODE_ENV !== 'production') app.use(cors());
 app.use(express.json());

@@ -2,6 +2,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../infra/prisma';
 import { lojaAtual } from '../../infra/lojaAtual';
+import { ErroDeNegocio } from '../../domain/fiado';
 
 export const n = (d: Prisma.Decimal | number | null | undefined) => (d == null ? 0 : Number(d));
 
@@ -39,7 +40,7 @@ export const clienteRepo = {
       where: { id, usuarioId: lojaAtual() },
       data: data as Prisma.ClienteUncheckedUpdateManyInput,
     });
-    if (!atualizado.count) throw new Error('Cliente não encontrado na loja atual');
+    if (!atualizado.count) throw new ErroDeNegocio(404, 'Cliente não encontrado');
     return prisma.cliente.findFirstOrThrow({ where: { id, usuarioId: lojaAtual() } });
   },
 };
