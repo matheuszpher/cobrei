@@ -29,6 +29,7 @@ export function Layout() {
   const location = useLocation();
   const usuario = auth.getUsuario();
   const nome = usuario?.nome ?? 'Usuário';
+  const nomeLoja = usuario?.nomeLoja ?? '';
 
   useEffect(() => {
     setMobile(false);
@@ -84,12 +85,16 @@ export function Layout() {
                 aria-expanded={menuUser}
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-floresta font-serif text-sm text-creme">{iniciais(nome)}</span>
-                <span className="hidden max-w-[120px] truncate text-sm font-medium text-floresta xl:block">{nome}</span>
+                <div className="hidden max-w-[150px] text-left xl:block">
+                  {nomeLoja && <p className="truncate text-xs font-semibold text-floresta">{nomeLoja}</p>}
+                  <p className="truncate text-xs text-oliva">{nome}</p>
+                </div>
                 <ChevronDown className="h-4 w-4 text-oliva" />
               </button>
               {menuUser && (
                 <div role="menu" className="absolute right-0 mt-2 w-60 animate-slide-in overflow-hidden rounded-2xl border border-borda bg-white shadow-pop">
                   <div className="border-b border-borda-fina px-4 py-3">
+                    {nomeLoja && <p className="truncate text-xs font-semibold uppercase tracking-wide text-oliva">{nomeLoja}</p>}
                     <p className="truncate text-sm font-medium text-floresta">{nome}</p>
                     <p className="truncate text-xs text-oliva">{usuario?.email ?? ''}</p>
                   </div>
@@ -124,7 +129,10 @@ export function Layout() {
             </nav>
             <div className="mt-3 flex items-center gap-3 rounded-full border border-borda bg-white py-1.5 pl-1.5 pr-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-floresta font-serif text-sm text-creme">{iniciais(nome)}</span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-floresta">{nome}</span>
+              <div className="min-w-0 flex-1">
+                {nomeLoja && <p className="truncate text-xs font-semibold text-floresta">{nomeLoja}</p>}
+                <p className="truncate text-xs text-oliva">{nome}</p>
+              </div>
               <button onClick={sair} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-critico-fg hover:bg-critico-bg/60">
                 <LogOut className="h-4 w-4" /> Sair
               </button>

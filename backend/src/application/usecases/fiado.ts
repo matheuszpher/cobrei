@@ -57,6 +57,7 @@ export async function excluirCliente(id: number) {
   if (!(await clienteRepo.buscar(id))) throw new ErroDeNegocio(404, 'Cliente não encontrado');
   if ((await saldoDoCliente(id)) > 0) throw new ErroDeNegocio(409, 'Cliente com saldo devedor não pode ser excluído');
   await prisma.$transaction([
+    prisma.notificacao.deleteMany({ where: { clienteId: id } }),
     prisma.pagamento.deleteMany({ where: { clienteId: id } }),
     prisma.venda.deleteMany({ where: { clienteId: id } }),
     prisma.cliente.delete({ where: { id } }),
