@@ -49,20 +49,34 @@ Produção no Render, com banco PostgreSQL no Neon. O arquivo `render.yaml` cria
 No Render, informe em `DATABASE_URL` a conexão direta do Neon (sem `-pooler` no host). `JWT_SECRET` e `ADMIN_SENHA` são gerados pelo próprio Render. O login de produção usa `admin@fiado.com` e o valor de `ADMIN_SENHA`.
 
 ## Estilo arquitetural
-Backend em **Arquitetura Hexagonal leve** (Ports and Adapters):
+Backend em **Arquitetura Hexagonal** (Ports and Adapters):
 
 ```
 backend/src
-├── domain/                 regras puras: saldo, status da venda, dias de atraso, nível, limite, mensagem
+├── domain/
+│   ├── fiado.ts            regras puras: status da venda, dias de atraso, nível, limite, vencimento, mensagem
+│   └── erros.ts            NaoEncontrado, RegraViolada, DadoInvalido, CredenciaisInvalidas
 ├── application/
-│   ├── ports/              Notificador, Relogio
-│   └── usecases/           clientes, vendas, pagamentos, devedores, cobrança, painel
+│   ├── ports/              interfaces: repositórios, Relogio, Notificador, CriptografiaDeSenha, EmissorDeToken
+│   ├── calculos.ts         saldo, valor pago, status e atraso de cada venda
+│   └── usecases/           um arquivo por assunto: autenticacao, clientes, vendas, pagamentos, devedores, cobranca, painel
 ├── adapters/
-│   ├── http/               Express (rotas, validação Zod, JWT, erros)
-│   ├── persistence/        Prisma / PostgreSQL
+│   ├── http/
+│   │   ├── rotas/          uma rota por recurso
+│   │   ├── middlewares/    exigirLogin, limitarTentativas, tratarErros
+│   │   └── schemas.ts      validação de entrada com Zod
+│   ├── persistence/        um repositório Prisma por entidade, sempre filtrado pela loja
+│   ├── seguranca/          bcrypt (senhas) e JWT (token)
 │   └── notificacao/        WhatsAppLinkNotificador (gera link wa.me)
-└── infra/                  composição dos adaptadores
+└── infra/                  container (liga cada porta ao seu adaptador), lojaAtual, cliente Prisma
 ```
+
+Cada arquivo tem uma responsabilidade só (princípio da responsabilidade única):
+
+- **Casos de uso** só orquestram e não conhecem o banco: falam com os repositórios pelas portas.
+- **Repositórios** são o único lugar que usa o Prisma.
+- **Rotas** só leem a requisição, validam e chamam o caso de uso.
+- **Domínio** lança erros de negócio sem saber de HTTP. O `tratarErros` traduz cada tipo para o status certo (404, 409, 400, 401).
 
 Decisões registradas em [`docs/decisoes`](docs/decisoes) (ADR-001 a ADR-007).
 

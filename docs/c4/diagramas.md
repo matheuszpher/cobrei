@@ -43,7 +43,7 @@ C4Container
 
 ## 3. Componentes da API (C4 nível 3)
 
-A API segue a Arquitetura Hexagonal leve: o domínio não depende de ninguém, os casos de uso dependem do domínio e das portas, e os adaptadores ficam nas bordas. As portas `Relogio` e `Notificador` são interfaces; a persistência é acessada pelos repositórios Prisma.
+A API segue a Arquitetura Hexagonal: o domínio não depende de ninguém, os casos de uso dependem do domínio e das portas (interfaces), e os adaptadores ficam nas bordas implementando essas portas. O `container` é o único lugar que liga cada porta ao seu adaptador. Cada componente tem uma responsabilidade só.
 
 ```mermaid
 flowchart TB
@@ -55,22 +55,24 @@ flowchart TB
         direction TB
 
         subgraph entrada["adapters/http: entrada"]
-            rotas["Rotas REST<br/>(Express + validação Zod)"]
-            jwt["Middleware JWT<br/>define a loja da requisição"]
-            erros["Tratamento de erros<br/>ErroDeNegocio → status HTTP"]
+            rotas["Rotas REST por recurso<br/>(Express + schemas Zod)"]
+            jwt["exigirLogin<br/>define a loja da requisição"]
+            limite["limitarTentativas<br/>login e cadastro"]
+            erros["tratarErros<br/>tipo de erro → status HTTP"]
         end
 
         subgraph app["application"]
-            uc["Casos de uso<br/>clientes, vendas, pagamentos,<br/>devedores, cobrança e painel"]
-            portas["Portas<br/>Relogio, Notificador"]
+            uc["Casos de uso, um arquivo por assunto<br/>autenticação, clientes, vendas, pagamentos,<br/>devedores, cobrança e painel"]
+            portas["Portas<br/>repositórios, Relogio, Notificador,<br/>CriptografiaDeSenha, EmissorDeToken"]
         end
 
         subgraph dom["domain (regras puras)"]
-            dominio["status da venda, dias de atraso,<br/>nível EM_DIA / ATENCAO / CRITICO,<br/>limite de crédito, mensagem de cobrança"]
+            dominio["status da venda, dias de atraso,<br/>nível EM_DIA / ATENCAO / CRITICO,<br/>limite, vencimento, mensagem<br/>e erros de negócio"]
         end
 
         subgraph saida["adapters: saída"]
-            repo["Repositórios Prisma<br/>filtro por loja em toda consulta"]
+            repo["Repositórios Prisma<br/>um por entidade, filtro por loja"]
+            seg["BcryptCriptografia<br/>JwtEmissorDeToken"]
             notif["WhatsAppLinkNotificador"]
             rel["Relógio do sistema"]
         end
@@ -83,17 +85,18 @@ flowchart TB
 
     web -->|"REST/JSON + JWT"| rotas
     rotas --> jwt
+    rotas --> limite
     jwt --> loja
     rotas --> uc
     rotas -.-> erros
     uc --> dominio
     uc --> portas
-    uc --> repo
-    repo --> loja
+    repo -. implementa .-> portas
+    seg -. implementa .-> portas
     notif -. implementa .-> portas
     rel -. implementa .-> portas
-    comp -. escolhe .-> notif
-    comp -. escolhe .-> rel
+    repo --> loja
+    comp -. liga portas a adaptadores .-> portas
     repo -->|SQL| db
     notif -.->|"gera link"| wa
 ```
@@ -163,7 +166,7 @@ sequenceDiagram
     actor L as Lojista
     participant W as Aplicação Web
     participant R as Rotas + JWT
-    participant U as Caso de uso registrarVenda
+    participant U as Caso de uso registrarVenda (usecases/vendas)
     participant D as Domínio
     participant P as Repositórios (Prisma)
 
@@ -176,7 +179,7 @@ sequenceDiagram
     U->>D: cabeNoLimite(saldo, compra, limite)
     alt passa do limite
         D-->>U: false
-        U-->>R: ErroDeNegocio 409
+        U-->>R: RegraViolada
         R-->>W: 409 {erro: "Limite de crédito excedido"}
     else dentro do limite
         D-->>U: true
@@ -196,7 +199,7 @@ sequenceDiagram
     actor L as Lojista
     participant W as Aplicação Web
     participant R as Rotas + JWT
-    participant U as Caso de uso cobrarCliente
+    participant U as Caso de uso cobrarCliente (usecases/cobranca)
     participant D as Domínio
     participant P as Repositórios (Prisma)
     participant N as WhatsAppLinkNotificador
@@ -210,7 +213,7 @@ sequenceDiagram
     U->>D: saldo, vencimento mais antigo e dias de atraso
     D-->>U: saldo e diasAtraso
     alt cliente sem saldo em aberto
-        U-->>R: ErroDeNegocio 409
+        U-->>R: RegraViolada
         R-->>W: 409 {erro}
     else cliente com saldo
         U->>D: mensagemDeCobranca(nome, saldo, dias, loja)

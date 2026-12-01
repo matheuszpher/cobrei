@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import express from 'express';
 import cors from 'cors';
-import { rotas, tratarErros } from './adapters/http/rotas';
+import { rotas } from './adapters/http/rotas';
+import { tratarErros } from './adapters/http/middlewares/tratarErros';
 
 const app = express();
 // No Render há um proxy na frente: o IP real do visitante vem no cabeçalho X-Forwarded-For.

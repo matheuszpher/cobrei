@@ -20,15 +20,18 @@ async function main() {
     data: { nome: 'Dona Maria', nomeLoja: process.env.NOME_LOJA ?? 'Mercadinho Bom Preço', email: 'admin@fiado.com', senhaHash: await bcrypt.hash(senhaAdmin(), 10) },
   });
 
-  const clientes = await Promise.all(
+  // Criados em sequência para os ids saírem sempre na mesma ordem.
+  const clientes = [];
+  for (const [nome, telefone, limiteCredito] of (
     [
       ['Joana Ferreira', '(88) 99612-3401', 600], ['Seu Raimundo Alves', '(88) 99877-1122', 400],
       ['Carla Menezes', '(88) 99734-5566', 800], ['Antônio Pereira', '(88) 99455-7788', 300],
       ['Francisca Lima', '(88) 99321-9900', 500], ['Pedro Henrique Sousa', '(88) 99188-2233', 700],
       ['Lucinha da Padaria', '(88) 99266-4455', 1000], ['Marcos Vinícius', '(88) 99910-6677', 350],
-    ].map(([nome, telefone, limiteCredito]) =>
-      prisma.cliente.create({ data: { usuarioId: admin.id, nome: nome as string, telefone: telefone as string, limiteCredito: limiteCredito as number } })),
-  );
+    ] as [string, string, number][]
+  )) {
+    clientes.push(await prisma.cliente.create({ data: { usuarioId: admin.id, nome, telefone, limiteCredito } }));
+  }
 
   // [cliente, dias atrás da compra, prazo em dias, valor, descrição, pago (fração)]
   const vendas: [number, number, number, number, string, number][] = [

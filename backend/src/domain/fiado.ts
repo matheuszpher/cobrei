@@ -48,9 +48,3 @@ export function mensagemDeCobranca(nome: string, saldo: number, dias: number, lo
 function inicioDoDia(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
-
-export class ErroDeNegocio extends Error {
-  constructor(public status: number, mensagem: string) {
-    super(mensagem);
-  }
-}
