@@ -1,6 +1,8 @@
 # Diagramas do Cobrei
 
-Os mesmos diagramas do modelo [`workspace.dsl`](workspace.dsl) (Structurizr), em Mermaid para renderização direta no GitHub. Esta página inclui ainda o diagrama entidade-relacionamento e o diagrama de sequência da cobrança.
+Os mesmos diagramas do modelo [`workspace.dsl`](workspace.dsl) (Structurizr), em Mermaid para renderização direta no GitHub. Esta página inclui ainda o diagrama entidade-relacionamento e os diagramas de sequência da venda fiado e da cobrança.
+
+Todos refletem o código atual: contas por loja, API e site servidos pelo mesmo serviço em produção (Render) e banco PostgreSQL (Neon em produção, Docker em desenvolvimento).
 
 ## 1. Contexto (C4 nível 1)
 
@@ -8,10 +10,10 @@ Os mesmos diagramas do modelo [`workspace.dsl`](workspace.dsl) (Structurizr), em
 C4Context
     title Contexto do Cobrei
 
-    Person(lojista, "Lojista", "Dono de mercadinho ou padaria. Registra vendas fiado e pagamentos, consulta devedores e cobra clientes.")
-    Person_Ext(devedor, "Cliente devedor", "Freguês que compra fiado. Recebe a cobrança pelo WhatsApp.")
+    Person(lojista, "Lojista", "Dono de mercadinho ou padaria. Cria a conta da loja, registra vendas fiado e pagamentos, consulta devedores e cobra clientes.")
+    Person_Ext(devedor, "Cliente devedor", "Freguês que compra fiado. Não usa o sistema; recebe a cobrança pelo WhatsApp.")
 
-    System(fiado, "Cobrei", "Controla clientes, vendas fiado e pagamentos, lista devedores por tempo de atraso e gera a cobrança por WhatsApp.")
+    System(fiado, "Cobrei", "Controla clientes, vendas fiado e pagamentos de cada loja, lista devedores por tempo de atraso e gera a cobrança por WhatsApp.")
     System_Ext(whatsapp, "WhatsApp", "Abre a conversa com a mensagem pronta a partir do link wa.me.")
 
     Rel(lojista, fiado, "Usa", "HTTPS")
@@ -29,19 +31,19 @@ C4Container
     Person(lojista, "Lojista", "Usa o sistema no navegador")
 
     System_Boundary(fiado, "Cobrei") {
-        Container(web, "Aplicação Web", "React, Vite, TypeScript, Tailwind", "Interface do lojista. http://localhost:8080")
-        Container(api, "API Backend", "Node.js, Express, TypeScript, Prisma", "Regras de negócio em Arquitetura Hexagonal. http://localhost:3333/api")
-        ContainerDb(db, "Banco de Dados", "PostgreSQL", "Usuários, clientes, vendas, pagamentos e notificações")
+        Container(web, "Aplicação Web", "React, Vite, TypeScript, Tailwind, Recharts", "SPA do lojista. Em produção é servida pela própria API.")
+        Container(api, "API Backend", "Node.js, Express 5, TypeScript, Prisma, Zod", "API REST em /api com regras de negócio em Arquitetura Hexagonal.")
+        ContainerDb(db, "Banco de Dados", "PostgreSQL 16", "Usuários (lojas), clientes, vendas, pagamentos e notificações.")
     }
 
     Rel(lojista, web, "Usa", "HTTPS")
-    Rel(web, api, "Faz requisições", "JSON/HTTPS (REST) + JWT")
+    Rel(web, api, "Faz requisições", "JSON/HTTPS (REST) + JWT Bearer")
     Rel(api, db, "Lê e grava dados", "SQL via Prisma")
 ```
 
 ## 3. Componentes da API (C4 nível 3)
 
-A API segue a Arquitetura Hexagonal: os adaptadores dependem da aplicação, a aplicação depende do domínio, e o domínio não depende de ninguém.
+A API segue a Arquitetura Hexagonal leve: o domínio não depende de ninguém, os casos de uso dependem do domínio e das portas, e os adaptadores ficam nas bordas. As portas `Relogio` e `Notificador` são interfaces; a persistência é acessada pelos repositórios Prisma.
 
 ```mermaid
 flowchart TB
@@ -52,53 +54,67 @@ flowchart TB
     subgraph api["API Backend (Node.js + Express + Prisma)"]
         direction TB
 
-        subgraph entrada["adapters: entrada"]
-            ctrl["Controllers HTTP<br/>(Express)"]
-            jwt["Middleware JWT"]
+        subgraph entrada["adapters/http: entrada"]
+            rotas["Rotas REST<br/>(Express + validação Zod)"]
+            jwt["Middleware JWT<br/>define a loja da requisição"]
+            erros["Tratamento de erros<br/>ErroDeNegocio → status HTTP"]
         end
 
         subgraph app["application"]
-            uc["Casos de Uso<br/>Autenticar, RegistrarVenda, CancelarVenda,<br/>RegistrarPagamento, ListarDevedores,<br/>GerarCobranca, ObterDashboard"]
-            portas["Portas<br/>ClienteRepository,<br/>VendaRepository, PagamentoRepository,<br/>NotificacaoRepository, UsuarioRepository,<br/>TokenService, Notificador, Relogio"]
+            uc["Casos de uso<br/>clientes, vendas, pagamentos,<br/>devedores, cobrança e painel"]
+            portas["Portas<br/>Relogio, Notificador"]
         end
 
         subgraph dom["domain (regras puras)"]
-            dominio["Saldo, dias de atraso,<br/>nível EM_DIA / ATENCAO / CRITICO,<br/>validação de limite e de pagamento"]
+            dominio["status da venda, dias de atraso,<br/>nível EM_DIA / ATENCAO / CRITICO,<br/>limite de crédito, mensagem de cobrança"]
         end
 
         subgraph saida["adapters: saída"]
-            repo["Repositórios Prisma"]
+            repo["Repositórios Prisma<br/>filtro por loja em toda consulta"]
             notif["WhatsAppLinkNotificador"]
-            rel["RelogioSistema"]
+            rel["Relógio do sistema"]
+        end
+
+        subgraph infra["infra"]
+            loja["lojaAtual<br/>(AsyncLocalStorage)"]
+            comp["container<br/>(composição)"]
         end
     end
 
-    web -->|"REST/JSON + JWT"| ctrl
-    ctrl --> jwt
-    ctrl --> uc
+    web -->|"REST/JSON + JWT"| rotas
+    rotas --> jwt
+    jwt --> loja
+    rotas --> uc
+    rotas -.-> erros
     uc --> dominio
     uc --> portas
-    repo -. implementa .-> portas
+    uc --> repo
+    repo --> loja
     notif -. implementa .-> portas
     rel -. implementa .-> portas
+    comp -. escolhe .-> notif
+    comp -. escolhe .-> rel
     repo -->|SQL| db
     notif -.->|"gera link"| wa
 ```
 
 ## 4. Diagrama entidade-relacionamento
 
-O saldo devedor não é armazenado: é calculado pelo domínio a partir das vendas e dos pagamentos.
+Cada `Usuario` é uma loja. Saldo, valor pago, status da venda e dias de atraso não são armazenados: são calculados pelo domínio a partir das vendas e dos pagamentos.
 
 ```mermaid
 erDiagram
     Usuario {
         int id PK
         string nome
+        string nomeLoja
         string email UK
         string senhaHash
+        datetime criadoEm
     }
     Cliente {
         int id PK
+        int usuarioId FK
         string nome
         string telefone
         string email
@@ -114,7 +130,6 @@ erDiagram
         datetime vencimento
         decimal total
         string descricao
-        string status "ABERTA, PARCIAL, QUITADA"
     }
     Pagamento {
         int id PK
@@ -132,48 +147,79 @@ erDiagram
         datetime criadaEm
     }
 
+    Usuario ||--o{ Cliente : "atende"
     Cliente ||--o{ Venda : "compra fiado"
     Venda ||--o{ Pagamento : "recebe"
     Cliente ||--o{ Pagamento : "paga"
     Cliente ||--o{ Notificacao : "é cobrado por"
 ```
 
-`Usuario` (o lojista) não se relaciona com as demais entidades nesta versão, que atende a um único comércio. Com o multiusuário e multiloja (RF10), uma entidade `Loja` seria incluída e relacionada a todas elas.
+## 5. Sequência: venda fiado com checagem de limite
 
-## 5. Sequência: cobrança por WhatsApp
-
-Fluxo de `POST /api/cobrancas/:clienteId` (UC06). A data de referência vem da porta `Relogio`, e o envio é simulado: o lojista abre o link e envia a mensagem.
+Fluxo de `POST /api/vendas` (RN01).
 
 ```mermaid
 sequenceDiagram
     actor L as Lojista
     participant W as Aplicação Web
-    participant C as Controller HTTP
-    participant U as Caso de uso GerarCobranca
+    participant R as Rotas + JWT
+    participant U as Caso de uso registrarVenda
     participant D as Domínio
-    participant R as Repositórios (Prisma)
-    participant N as Notificador (WhatsAppLinkNotificador)
+    participant P as Repositórios (Prisma)
+
+    L->>W: Preenche cliente, valor e vencimento
+    W->>R: POST /api/vendas + JWT
+    R->>R: Valida o token (define a loja) e a entrada (Zod)
+    R->>U: registrarVenda(dados)
+    U->>P: buscar cliente da loja e vendas em aberto
+    P-->>U: cliente, limite e vendas
+    U->>D: cabeNoLimite(saldo, compra, limite)
+    alt passa do limite
+        D-->>U: false
+        U-->>R: ErroDeNegocio 409
+        R-->>W: 409 {erro: "Limite de crédito excedido"}
+    else dentro do limite
+        D-->>U: true
+        U->>P: gravar venda
+        P-->>U: venda
+        U-->>R: venda com status ABERTA
+        R-->>W: 201 {venda}
+    end
+```
+
+## 6. Sequência: cobrança por WhatsApp
+
+Fluxo de `POST /api/cobrancas/:clienteId`. A data de referência vem da porta `Relogio`, e o envio é simulado: o lojista abre o link e envia a mensagem.
+
+```mermaid
+sequenceDiagram
+    actor L as Lojista
+    participant W as Aplicação Web
+    participant R as Rotas + JWT
+    participant U as Caso de uso cobrarCliente
+    participant D as Domínio
+    participant P as Repositórios (Prisma)
+    participant N as WhatsAppLinkNotificador
     participant Z as WhatsApp
 
     L->>W: Clica em "Cobrar" no ranking de devedores
-    W->>C: POST /api/cobrancas/:clienteId {canal: "WHATSAPP"} + JWT
-    C->>C: Valida o token e a entrada
-    C->>U: executar(clienteId, canal)
-    U->>R: buscar cliente e vendas em aberto
-    R-->>U: cliente e vendas
-    U->>D: calcular saldo, vencimento mais antigo e dias de atraso (data do Relogio)
+    W->>R: POST /api/cobrancas/:clienteId + JWT
+    R->>U: cobrarCliente(clienteId)
+    U->>P: vendas em aberto e cliente da loja
+    P-->>U: vendas e cliente
+    U->>D: saldo, vencimento mais antigo e dias de atraso
     D-->>U: saldo e diasAtraso
     alt cliente sem saldo em aberto
-        U-->>C: erro de regra de negócio
-        C-->>W: 409 {erro}
+        U-->>R: ErroDeNegocio 409
+        R-->>W: 409 {erro}
     else cliente com saldo
-        U->>N: montar(cliente, saldo, vencimento)
-        N-->>U: mensagem e link https://wa.me/55...?text=...
-        U->>R: gravar Notificacao (canal, mensagem, data)
-        R-->>U: notificação
-        U-->>C: {notificacao, mensagem, link}
-        C-->>W: 201 {notificacao, mensagem, link}
-        W->>Z: abre o link em nova aba (wa.me)
+        U->>D: mensagemDeCobranca(nome, saldo, dias, loja)
+        U->>N: enviar(telefone, mensagem)
+        N-->>U: link https://wa.me/55...?text=...
+        U->>P: gravar Notificacao
+        U-->>R: {notificacao, mensagem, link}
+        R-->>W: 201
+        W->>Z: abre o link em nova aba
         L->>Z: confere a mensagem e envia ao cliente
     end
 ```

@@ -60,7 +60,7 @@ O fiado é uma prática comum no pequeno comércio de bairro: o cliente leva a m
 | RF07 | Cobrança por WhatsApp com histórico | Essencial | Implementação (envio simulado) |
 | RF08 | Painel com indicadores | Desejável | Implementação |
 | RF09 | Envio automático agendado de cobranças | Opcional | Somente documentação |
-| RF10 | Multiusuário e multiloja | Opcional | Somente documentação |
+| RF10 | Multiusuário e multiloja | Opcional | Parcial: cada loja cria sua conta e só enxerga os próprios dados |
 
 ## 6. Requisitos funcionais
 
