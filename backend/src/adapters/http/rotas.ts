@@ -48,7 +48,8 @@ const clienteSchema = z.object({
 });
 const vendaSchema = z.object({
   clienteId: z.coerce.number().int(),
-  vencimento: z.coerce.date(),
+  // Data sem hora (AAAA-MM-DD) vale como meio-dia local, para não cair no dia anterior por causa do fuso.
+  vencimento: z.preprocess((v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T12:00:00` : v), z.coerce.date()),
   valor: z.coerce.number().min(0.01, 'Valor deve ser de pelo menos R$ 0,01').max(99999999.99, 'Valor muito alto'),
   descricao: z.string().trim().max(200, 'Descrição muito longa').optional().nullable(),
 });

@@ -20,8 +20,10 @@ RUN npm prune --omit=dev
 
 FROM node:22-alpine
 WORKDIR /usr/src/app
-RUN apk add --no-cache openssl
+RUN apk add --no-cache openssl tzdata
 ENV NODE_ENV=production
+# Datas de venda, vencimento e atraso seguem o horário de Brasília.
+ENV TZ=America/Sao_Paulo
 COPY --from=api /usr/src/app/node_modules ./node_modules
 COPY --from=api /usr/src/app/dist ./dist
 COPY --from=api /usr/src/app/prisma ./prisma

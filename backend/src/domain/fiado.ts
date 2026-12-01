@@ -33,6 +33,11 @@ export function cabeNoLimite(saldoAtual: number, novaCompra: number, limite: num
   return arred(saldoAtual + novaCompra) <= arred(limite);
 }
 
+// RN09: o vencimento não pode ser anterior ao dia da venda.
+export function vencimentoValido(vencimento: Date, dataDaVenda: Date): boolean {
+  return inicioDoDia(vencimento).getTime() >= inicioDoDia(dataDaVenda).getTime();
+}
+
 export function mensagemDeCobranca(nome: string, saldo: number, dias: number, loja: string): string {
   const valor = saldo.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const primeiro = nome.split(' ')[0];

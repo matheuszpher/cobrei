@@ -1,6 +1,6 @@
 // Casos de uso do fiado: clientes, vendas, pagamentos, devedores, cobrança e painel.
 import { prisma, vendaRepo, clienteRepo, daLoja, n, VendaCompleta, vendaInclude } from '../../adapters/persistence/repositorios';
-import { arred, cabeNoLimite, diasDeAtraso, ErroDeNegocio, faixaDeAtraso, mensagemDeCobranca, nivelDeAtraso, statusDaVenda } from '../../domain/fiado';
+import { arred, cabeNoLimite, vencimentoValido, diasDeAtraso, ErroDeNegocio, faixaDeAtraso, mensagemDeCobranca, nivelDeAtraso, statusDaVenda } from '../../domain/fiado';
 import { relogio, notificador } from '../../infra/container';
 import { lojaAtual } from '../../infra/lojaAtual';
 
@@ -79,6 +79,7 @@ export async function detalharVenda(id: number) {
 export async function registrarVenda(dados: { clienteId: number; vencimento: Date; valor: number; descricao?: string | null }) {
   const cliente = await clienteRepo.buscar(dados.clienteId);
   if (!cliente) throw new ErroDeNegocio(404, 'Cliente não encontrado');
+  if (!vencimentoValido(dados.vencimento, relogio.agora())) throw new ErroDeNegocio(400, 'O vencimento não pode ser anterior à data da venda');
   const total = arred(dados.valor);
   const saldo = await saldoDoCliente(cliente.id);
   const limite = n(cliente.limiteCredito);

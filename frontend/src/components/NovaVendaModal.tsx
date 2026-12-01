@@ -86,7 +86,7 @@ export function NovaVendaModal({ open, onClose, onSaved, clienteInicial }: { ope
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Valor (R$)" type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} required />
-          <Input label="Vencimento" type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} required />
+          <Input label="Vencimento" type="date" value={vencimento} min={hojeMais(0)} onChange={(e) => setVencimento(e.target.value)} required />
         </div>
 
         <Input label="Descrição (opcional)" maxLength={200} placeholder="Ex.: pão, leite e café" value={descricao} onChange={(e) => setDescricao(e.target.value)} />
